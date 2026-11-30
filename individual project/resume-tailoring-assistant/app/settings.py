@@ -44,6 +44,15 @@ class Settings(BaseSettings):
     budget_daily_usd: float = Field(default=0.0)  # 0.0 = без ліміту
     budget_daily_calls: int = Field(default=100)  # для локальних моделей
 
+        # === Надійність (ПР18) ===
+    breaker_failure_threshold: int = Field(default=5)
+    breaker_recovery_s: float = Field(default=60.0)
+    gateway_max_attempts: int = Field(default=2)
+    gateway_concurrency: int = Field(default=5)
+    ai_enabled: bool = Field(default=True)
+    cache_enabled: bool = Field(default=True)
+    cache_ttl_s: int = Field(default=3600)  # 1 година
+
     @field_validator("llm_provider")
     @classmethod
     def _provider_allowed(cls, v: str) -> str:

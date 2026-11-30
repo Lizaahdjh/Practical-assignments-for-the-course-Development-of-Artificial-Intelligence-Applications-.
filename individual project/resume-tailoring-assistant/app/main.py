@@ -1,19 +1,14 @@
 import time
 import uuid
 from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pathlib import Path
 
 from app.gateway import build_provider, Gateway
-from app.models import (
-    AnalyzeRequest,
-    AnalyzeResult,
-    ErrorBody,
-    ErrorEnvelope,
-    ErrorKind,
-    HealthResponse,
-)
+from app.models import AnalyzeRequest, AnalyzeResult, ErrorBody, ErrorEnvelope, ErrorKind, HealthResponse
 from app.providers import ProviderError
 from app.service import Service
 from app.settings import get_settings
@@ -22,7 +17,7 @@ from app.telemetry import configure as configure_telemetry, log
 from app.budget import BudgetTracker
 
 START_TS = time.time()
-
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -30,21 +25,15 @@ async def lifespan(app: FastAPI):
     configure_telemetry(settings.log_file)
     app.state.settings = settings
     app.state.storage = Storage(settings.db_path)
-    
-    # Ініціалізація бюджету
-    budget = BudgetTracker(
-        budget_file="data/budget.json",
-        daily_usd_limit=settings.budget_daily_usd,
-        daily_calls_limit=settings.budget_daily_calls,
-    )
-    
+    budget = BudgetTracker("data/budget.json", settings.budget_daily_usd, settings.budget_daily_calls)
     app.state.gateway = Gateway(build_provider(settings), budget)
     app.state.service = Service(settings, app.state.gateway, app.state.storage)
     yield
 
-
 app = FastAPI(title="Resume Tailoring Assistant", lifespan=lifespan)
 
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 def error_response(kind: ErrorKind, message: str, request_id: str, status: int, retryable: bool = False) -> JSONResponse:
     body = ErrorEnvelope(error=ErrorBody(kind=kind, message=message, retryable=retryable, request_id=request_id))
@@ -105,47 +94,24 @@ async def get_request(request_id: str):
         return error_response(ErrorKind.not_found, "request not found", request_id, 404)
     return row.model_dump() if hasattr(row, "model_dump") else row
 
+@app.get("/api/ui-config")
+async def ui_config():
+    """Повертає ліміти для полів введення."""
+    # Безпечний доступ до метаданих Pydantic
+    vacancy_field = AnalyzeRequest.model_fields["vacancy_text"]
+    resume_field = AnalyzeRequest.model_fields["resume_text"]
+    
+    return {
+        "vacancy_text": {
+            "min_length": vacancy_field.metadata[0].min_length if vacancy_field.metadata else 10,
+            "max_length": vacancy_field.metadata[0].max_length if vacancy_field.metadata else 4000
+        },
+        "resume_text": {
+            "min_length": resume_field.metadata[0].min_length if resume_field.metadata else 10,
+            "max_length": resume_field.metadata[0].max_length if resume_field.metadata else 20000
+        }
+    }
 
 @app.get("/", response_class=HTMLResponse)
-async def index():
-    return """
-    <!doctype html><html><head><meta charset="utf-8"><title>Resume Tailoring</title></head>
-    <body style="font-family:sans-serif;max-width:720px;margin:2em auto">
-      <h1>Resume Tailoring Assistant (ПР15)</h1>
-      <p>Інтерфейс для перевірки каркасу та AI-сценарію.</p>
-      <form id="f">
-        <label>Вакансія<br><textarea id="v" rows="4" cols="60">Python backend developer. Django, PostgreSQL.</textarea></label><br>
-        <label>Резюме<br><textarea id="r" rows="4" cols="60">Олена К. Python developer, 3 роки. Django, DRF.</textarea></label><br>
-        <button type="submit" id="btn">Аналізувати</button>
-      </form>
-      <pre id="out" style="white-space:pre-wrap"></pre>
-      <script>
-        const f = document.getElementById('f');
-        const out = document.getElementById('out');
-        const btn = document.getElementById('btn');
-        f.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          btn.disabled = true;
-          out.style.color = '#555';
-          out.textContent = 'Аналізую...';
-          try {
-            const body = { vacancy_text: v.value, resume_text: r.value };
-            const res = await fetch('/api/analyze', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) });
-            const data = await res.json();
-            if (data.error) {
-              out.style.color = 'crimson';
-              out.textContent = `Помилка [${data.error.kind}]: ${data.error.message}\\nrequest_id: ${data.error.request_id}`;
-            } else {
-              out.style.color = '#0a7';
-              out.textContent = JSON.stringify(data, null, 2);
-            }
-          } catch (err) {
-            out.style.color = 'crimson';
-            out.textContent = 'Помилка мережі: ' + err;
-          } finally {
-            btn.disabled = false;
-          }
-        });
-      </script>
-    </body></html>
-    """
+async def index(request: Request): 
+    return templates.TemplateResponse(request=request, name="index.html")
