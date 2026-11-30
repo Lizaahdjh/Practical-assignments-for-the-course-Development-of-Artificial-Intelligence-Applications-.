@@ -69,6 +69,11 @@
                         <textarea id="resume_text" name="resume_text" rows="7" required
                             class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all resize-none shadow-sm bg-slate-50 focus:bg-white"
                             placeholder="Вставте текст вашого резюме..."></textarea>
+                        
+                        <!-- PDF Upload -->
+                        <input type="file" id="pdf-upload" accept=".pdf" 
+                            class="text-sm mt-2 text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100"/>
+                        
                         <div class="error-text text-red-500 text-xs hidden" id="resume_error"></div>
                     </div>
 
@@ -168,10 +173,15 @@
                     <ol id="res-questions" class="list-decimal list-inside flex flex-col gap-2 text-slate-700 text-sm"></ol>
                 </div>
 
-                <!-- Export Button -->
-                <button id="export-btn" class="w-full py-3 rounded-xl border border-slate-300 text-slate-700 font-medium hover:bg-slate-50 transition-colors flex items-center justify-center gap-2">
-                    <span class="material-symbols-outlined">download</span> Зберегти звіт
-                </button>
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="export-btn" class="w-full py-3 rounded-xl border border-slate-300 text-slate-700 font-medium hover:bg-slate-50 transition-colors flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined">download</span> Зберегти звіт
+                    </button>
+                    <button id="copy-btn" class="w-full py-3 rounded-xl border border-slate-300 text-slate-700 font-medium hover:bg-slate-50 transition-colors flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined">content_copy</span> Копіювати
+                    </button>
+                </div>
             </div>
 
         </section>

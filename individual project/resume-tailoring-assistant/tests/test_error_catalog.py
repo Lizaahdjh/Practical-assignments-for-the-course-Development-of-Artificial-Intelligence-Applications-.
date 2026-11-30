@@ -14,14 +14,15 @@ ERROR_CATALOG = {
 
 @pytest.mark.parametrize("kind,spec", ERROR_CATALOG.items())
 def test_error_has_spec(monkeypatch, tmp_path, kind, spec):
-    # 1. Спочатку налаштовуємо змінні
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "err.db"))
     monkeypatch.setenv("LOG_FILE", str(tmp_path / "err.log"))
-    monkeypatch.setenv("BUDGET_FILE", str(tmp_path / "budget.json"))  # <-- ІЗОЛЯЦІЯ БЮДЖЕТУ
+    monkeypatch.setenv("BUDGET_FILE", str(tmp_path / "budget.json"))
+    monkeypatch.setenv("DEMO_TOKEN", "")           # <-- ДОДАТИ
+    monkeypatch.setenv("CACHE_ENABLED", "0")       # <-- ДОДАТИ: вимикаємо кеш для тестів помилок
 
     if kind == "budget":
-        monkeypatch.setenv("BUDGET_DAILY_CALLS", "1")  # <-- Дозволяємо 1 виклик
+        monkeypatch.setenv("BUDGET_DAILY_CALLS", "1")
     else:
         monkeypatch.setenv("MOCK_FAILURE_RATE", "1.0")
         monkeypatch.setenv("MOCK_FAILURE_KIND", spec["how"].split("=")[1])

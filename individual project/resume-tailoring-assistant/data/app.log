@@ -13,3 +13,23 @@
 {"ts": "2026-11-30T10:50:35.658125+00:00", "layer": "service", "request_id": "c9917534-cf67-41a6-859a-5cadf045860b", "event": "start", "provider": "openai_compat"}
 {"ts": "2026-11-30T10:51:04.775133+00:00", "layer": "controller", "request_id": "f3e464e2-c28c-42b0-8926-0a2ad01b5f5a", "event": "received"}
 {"ts": "2026-11-30T10:51:04.775396+00:00", "layer": "service", "request_id": "f3e464e2-c28c-42b0-8926-0a2ad01b5f5a", "event": "start", "provider": "openai_compat"}
+{"ts": "2026-11-30T17:17:37.698112+00:00", "layer": "controller", "request_id": "d09dca3d-e7c7-4fa5-a2e7-32924e41d2dc", "event": "received"}
+{"ts": "2026-11-30T17:17:37.698912+00:00", "layer": "service", "request_id": "d09dca3d-e7c7-4fa5-a2e7-32924e41d2dc", "event": "start", "provider": "openai_compat"}
+{"ts": "2026-11-30T17:17:40.056366+00:00", "layer": "service", "request_id": "d09dca3d-e7c7-4fa5-a2e7-32924e41d2dc", "event": "done", "score": 90}
+{"ts": "2026-11-30T17:20:28.629843+00:00", "layer": "controller", "request_id": "58732d7d-25ac-4f99-aef6-8afa98b8d4d1", "event": "received"}
+{"ts": "2026-11-30T17:20:28.630263+00:00", "layer": "service", "request_id": "58732d7d-25ac-4f99-aef6-8afa98b8d4d1", "event": "start", "provider": "openai_compat"}
+{"ts": "2026-11-30T17:20:30.699655+00:00", "layer": "service", "request_id": "58732d7d-25ac-4f99-aef6-8afa98b8d4d1", "event": "done", "score": 52}
+{"ts": "2026-11-30T17:38:41.331977+00:00", "layer": "controller", "request_id": "72e0d3f4-f0a8-4800-99dd-0518c8d393b5", "event": "received"}
+{"ts": "2026-11-30T17:38:41.332324+00:00", "layer": "service", "request_id": "72e0d3f4-f0a8-4800-99dd-0518c8d393b5", "event": "start", "provider": "openai_compat"}
+{"ts": "2026-11-30T17:38:43.800856+00:00", "layer": "service", "request_id": "72e0d3f4-f0a8-4800-99dd-0518c8d393b5", "event": "done", "score": 45}
+{"ts": "2026-11-30T17:41:16.342850+00:00", "layer": "controller", "request_id": "a448589f-7290-4b23-8d7f-96568e014a31", "event": "received"}
+{"ts": "2026-11-30T17:41:16.342987+00:00", "layer": "service", "request_id": "a448589f-7290-4b23-8d7f-96568e014a31", "event": "start", "provider": "openai_compat"}
+{"ts": "2026-11-30T17:41:58.560830+00:00", "layer": "controller", "request_id": "9576b3db-1ee9-4942-ba5e-1deacba78245", "event": "received"}
+{"ts": "2026-11-30T17:41:58.561014+00:00", "layer": "service", "request_id": "9576b3db-1ee9-4942-ba5e-1deacba78245", "event": "start", "provider": "openai_compat"}
+{"ts": "2026-11-30T17:42:00.142522+00:00", "layer": "service", "request_id": "9576b3db-1ee9-4942-ba5e-1deacba78245", "event": "done", "score": 0}
+{"ts": "2026-11-30T17:48:15.760205+00:00", "layer": "controller", "request_id": "1af78785-5dd4-4b6c-9e9c-6e22ef5030a0", "event": "received"}
+{"ts": "2026-11-30T17:48:15.760577+00:00", "layer": "service", "request_id": "1af78785-5dd4-4b6c-9e9c-6e22ef5030a0", "event": "start", "provider": "openai_compat"}
+{"ts": "2026-11-30T17:48:18.232095+00:00", "layer": "service", "request_id": "1af78785-5dd4-4b6c-9e9c-6e22ef5030a0", "event": "done", "score": 45}
+{"ts": "2026-11-30T17:55:37.424874+00:00", "layer": "controller", "request_id": "a2491788-6705-4ae8-ad3a-7aa6466f4498", "event": "received"}
+{"ts": "2026-11-30T17:55:37.425125+00:00", "layer": "service", "request_id": "a2491788-6705-4ae8-ad3a-7aa6466f4498", "event": "start", "provider": "openai_compat"}
+{"ts": "2026-11-30T17:55:39.918470+00:00", "layer": "service", "request_id": "a2491788-6705-4ae8-ad3a-7aa6466f4498", "event": "done", "score": 45}

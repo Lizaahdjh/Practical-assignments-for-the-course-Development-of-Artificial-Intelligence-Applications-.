@@ -37,6 +37,14 @@ class Storage:
                     comment TEXT
                 )
             """)
+            # Нова таблиця для кешу
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS cache (
+                    hash TEXT PRIMARY KEY,
+                    result_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
 
     def save_request(self, request_id: str, status: RequestStatus, result: dict[str, Any] | None) -> None:
         now = datetime.now(timezone.utc).isoformat()
@@ -67,6 +75,19 @@ class Storage:
             conn.execute(
                 "INSERT INTO feedback (request_id, created_at, rating, comment) VALUES (?, ?, ?, ?)",
                 (request_id, now, rating, comment),
+            )
+
+    def get_cached_result(self, input_hash: str) -> dict | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT result_json FROM cache WHERE hash = ?", (input_hash,)).fetchone()
+        return json.loads(row["result_json"]) if row else None
+
+    def save_cached_result(self, input_hash: str, result: dict) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO cache (hash, result_json, created_at) VALUES (?, ?, ?)",
+                (input_hash, json.dumps(result), now),
             )
 
     def ping(self) -> bool:

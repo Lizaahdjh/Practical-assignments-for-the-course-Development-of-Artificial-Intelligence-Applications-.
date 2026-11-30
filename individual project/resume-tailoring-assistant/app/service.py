@@ -1,3 +1,4 @@
+import hashlib
 from app.gateway import Gateway
 from app.models import AnalyzeRequest, AnalyzeResult, RequestStatus, StyleSuggestion
 from app.orchestration import Orchestrator
@@ -16,6 +17,21 @@ class Service:
     async def analyze(self, request_id: str, payload: AnalyzeRequest) -> AnalyzeResult:
         log("service", request_id, event="start", provider=self.settings.llm_provider)
 
+        # 1. Перевіряємо кеш
+        if self.settings.cache_enabled:
+            text_hash = hashlib.sha256((payload.vacancy_text + payload.resume_text).encode()).hexdigest()
+            cached = self.storage.get_cached_result(text_hash)
+            if cached:
+                log("service", request_id, event="cache_hit")
+                cached["request_id"] = request_id
+                self.storage.save_request(
+                    request_id,
+                    status=RequestStatus.ok,
+                    result=cached,
+                )
+                return AnalyzeResult(**cached)  # <-- ВАЖЛИВО: всередині if cached
+
+        # 2. Робимо запит
         try:
             result = await self.orchestrator.run(payload.vacancy_text, payload.resume_text)
         except ProviderError:
@@ -31,6 +47,12 @@ class Service:
             style_suggestions=[StyleSuggestion(**s) for s in data.get("style_suggestions", [])],
             interview_questions=list(data.get("interview_questions", []))[:3],
         )
+
+        # 3. Зберігаємо в кеш
+        if self.settings.cache_enabled:
+            text_hash = hashlib.sha256((payload.vacancy_text + payload.resume_text).encode()).hexdigest()
+            self.storage.save_cached_result(text_hash, analyze_result.model_dump())
+
         self.storage.save_request(request_id, status=RequestStatus.ok, result=analyze_result.model_dump())
         log("service", request_id, event="done", score=analyze_result.match_score)
         return analyze_result
