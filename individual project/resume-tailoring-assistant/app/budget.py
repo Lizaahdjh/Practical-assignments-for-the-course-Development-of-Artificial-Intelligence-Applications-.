@@ -2,9 +2,10 @@ import json
 from datetime import datetime, timezone, date
 from pathlib import Path
 
+
 class BudgetTracker:
     """Відстежує денні витрати на API. Записує в JSON-файл."""
-    
+
     def __init__(self, budget_file: str, daily_usd_limit: float, daily_calls_limit: int):
         self.budget_file = Path(budget_file)
         self.daily_usd_limit = daily_usd_limit
@@ -32,13 +33,13 @@ class BudgetTracker:
     def check_and_record(self, estimated_cost_usd: float = 0.0) -> None:
         """Перевіряє ліміти і записує виклик. Кидає BudgetExceeded, якщо перевищено."""
         data = self._load()
-        
+
         if self.daily_calls_limit > 0 and data["calls"] >= self.daily_calls_limit:
             raise BudgetExceeded(f"Досягнуто денного ліміту викликів: {self.daily_calls_limit}")
-        
+
         if self.daily_usd_limit > 0.0 and (data["usd"] + estimated_cost_usd) > self.daily_usd_limit:
             raise BudgetExceeded(f"Досягнуто денного ліміту витрат: ${self.daily_usd_limit}")
-        
+
         data["calls"] += 1
         data["usd"] += estimated_cost_usd
         self._save(data)

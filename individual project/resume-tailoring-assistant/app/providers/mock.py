@@ -75,7 +75,10 @@ class MockProvider(Provider):
         if kind == "unavailable":
             raise ProviderError("provider_unavailable", "mock: service unavailable", retryable=True)
         if kind == "invalid_json":
-            raise ProviderError("provider_unavailable", "mock: invalid JSON in response", retryable=False)
+            # <-- ЗМІНА: invalid_output, а не provider_unavailable
+            raise ProviderError("invalid_output", "mock: invalid JSON in response", retryable=False)
         if kind == "mid_stream":
             raise ProviderError("provider_unavailable", "mock: stream interrupted", retryable=False)
+        if kind == "auth":
+            raise ProviderError("auth", "mock: invalid API key", retryable=False)
         raise ProviderError("internal", f"mock: unknown failure kind {kind!r}")

@@ -41,10 +41,11 @@ class Settings(BaseSettings):
     app_version: str = Field(default="")
 
     # === Бюджет (ПР15) ===
+    budget_file: str = Field(default="data/budget.json")
     budget_daily_usd: float = Field(default=0.0)  # 0.0 = без ліміту
     budget_daily_calls: int = Field(default=100)  # для локальних моделей
 
-        # === Надійність (ПР18) ===
+    # === Надійність (ПР18) ===
     breaker_failure_threshold: int = Field(default=5)
     breaker_recovery_s: float = Field(default=60.0)
     gateway_max_attempts: int = Field(default=2)

@@ -19,21 +19,28 @@ from app.budget import BudgetTracker
 START_TS = time.time()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_telemetry(settings.log_file)
     app.state.settings = settings
     app.state.storage = Storage(settings.db_path)
-    budget = BudgetTracker("data/budget.json", settings.budget_daily_usd, settings.budget_daily_calls)
+    budget = BudgetTracker(
+        budget_file=settings.budget_file,
+        daily_usd_limit=settings.budget_daily_usd,
+        daily_calls_limit=settings.budget_daily_calls,
+    )
     app.state.gateway = Gateway(build_provider(settings), budget)
     app.state.service = Service(settings, app.state.gateway, app.state.storage)
     yield
+
 
 app = FastAPI(title="Resume Tailoring Assistant", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
 
 def error_response(kind: ErrorKind, message: str, request_id: str, status: int, retryable: bool = False) -> JSONResponse:
     body = ErrorEnvelope(error=ErrorBody(kind=kind, message=message, retryable=retryable, request_id=request_id))
@@ -73,7 +80,7 @@ async def analyze(payload: AnalyzeRequest, request: Request):
         return await app.state.service.analyze(request_id, payload)
     except ProviderError as e:
         kind = ErrorKind(e.kind) if e.kind in ErrorKind.__members__ else ErrorKind.provider_unavailable
-        # Додано статус для budget (429) та invalid_output (422 або 502)
+        # Додано статус для budget (429) та invalid_output (502)
         if kind == ErrorKind.timeout:
             status = 504
         elif kind == ErrorKind.rate_limit or kind == ErrorKind.budget:
@@ -82,7 +89,7 @@ async def analyze(payload: AnalyzeRequest, request: Request):
             status = 502
         else:
             status = 503
-            
+
         log("controller", request_id, event="provider_error", kind=e.kind)
         return error_response(kind, e.message, request_id, status, retryable=e.retryable)
 
@@ -94,13 +101,13 @@ async def get_request(request_id: str):
         return error_response(ErrorKind.not_found, "request not found", request_id, 404)
     return row.model_dump() if hasattr(row, "model_dump") else row
 
+
 @app.get("/api/ui-config")
 async def ui_config():
     """Повертає ліміти для полів введення."""
-    # Безпечний доступ до метаданих Pydantic
     vacancy_field = AnalyzeRequest.model_fields["vacancy_text"]
     resume_field = AnalyzeRequest.model_fields["resume_text"]
-    
+
     return {
         "vacancy_text": {
             "min_length": vacancy_field.metadata[0].min_length if vacancy_field.metadata else 10,
@@ -112,6 +119,7 @@ async def ui_config():
         }
     }
 
+
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request): 
+async def index(request: Request):
     return templates.TemplateResponse(request=request, name="index.html")

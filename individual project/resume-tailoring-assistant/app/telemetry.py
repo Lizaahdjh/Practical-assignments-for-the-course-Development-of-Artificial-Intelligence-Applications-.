@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 _LOG = logging.getLogger("resume_tailoring")
 _configured = False
 
-# Перелік дозволених полів
 ALLOWED_FIELDS = {
     "ts", "layer", "request_id", "event", "stage", "provider", "model",
     "prompt_version", "schema_version", "attempt", "duration_ms", "ttft_ms",
@@ -27,6 +26,8 @@ def configure(log_file: str) -> None:
     _configured = True
 
 def reset() -> None:
+    """Скидає конфігурацію логера. Використовується в тестах, щоб
+    кожен тест писав у свій tmp_path."""
     global _configured
     for handler in list(_LOG.handlers):
         handler.close()
