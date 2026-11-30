@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     cache_enabled: bool = Field(default=True)
     cache_ttl_s: int = Field(default=3600)  # 1 година
 
+    # === Демо-доступ (ПР20) ===
+    # Якщо порожній — маршрут /api/analyze відкритий (для локальної розробки).
+    # У продакшені задайте через .env або змінні платформи.
+    demo_token: str = Field(default="")
+
     @field_validator("llm_provider")
     @classmethod
     def _provider_allowed(cls, v: str) -> str:

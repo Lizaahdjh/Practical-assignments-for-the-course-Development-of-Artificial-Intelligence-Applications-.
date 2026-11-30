@@ -1,7 +1,8 @@
 import time
 import uuid
+import secrets
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends, Header, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -42,6 +43,16 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
+def require_demo_token(x_demo_token: str = Header(default="")):
+    """Залежність: перевіряє DEMO_TOKEN, якщо він заданий.
+    Якщо DEMO_TOKEN порожній — маршрут відкритий (для локальної розробки)."""
+    settings = get_settings()
+    if not settings.demo_token:
+        return  # токен не задано — не блокуємо
+    if not secrets.compare_digest(x_demo_token, settings.demo_token):
+        raise HTTPException(status_code=401, detail="Invalid demo token")
+
+
 def error_response(kind: ErrorKind, message: str, request_id: str, status: int, retryable: bool = False) -> JSONResponse:
     body = ErrorEnvelope(error=ErrorBody(kind=kind, message=message, retryable=retryable, request_id=request_id))
     return JSONResponse(status_code=status, content=body.model_dump())
@@ -73,14 +84,17 @@ async def health():
 
 
 @app.post("/api/analyze", response_model=AnalyzeResult)
-async def analyze(payload: AnalyzeRequest, request: Request):
+async def analyze(
+    payload: AnalyzeRequest,
+    request: Request,
+    _: None = Depends(require_demo_token),
+):
     request_id = request.state.request_id
     log("controller", request_id, event="received")
     try:
         return await app.state.service.analyze(request_id, payload)
     except ProviderError as e:
         kind = ErrorKind(e.kind) if e.kind in ErrorKind.__members__ else ErrorKind.provider_unavailable
-        # Додано статус для budget (429) та invalid_output (502)
         if kind == ErrorKind.timeout:
             status = 504
         elif kind == ErrorKind.rate_limit or kind == ErrorKind.budget:

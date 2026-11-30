@@ -10,6 +10,14 @@ document.addEventListener('DOMContentLoaded', () => {
         success: document.getElementById('success-state')
     };
 
+    // === DEMO_TOKEN: отримуємо з URL (?token=abc) або localStorage ===
+    const urlParams = new URLSearchParams(window.location.search);
+    const tokenFromUrl = urlParams.get('token');
+    if (tokenFromUrl) {
+        localStorage.setItem('demo_token', tokenFromUrl);
+    }
+    const demoToken = localStorage.getItem('demo_token') || '';
+
     // === Мобільні вкладки ===
     const tabButtons = document.querySelectorAll('.tab-btn');
     const isMobile = () => window.innerWidth < 1024;
@@ -89,9 +97,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 1500);
 
         try {
+            // Формуємо заголовки з DEMO_TOKEN (якщо є)
+            const headers = { 'Content-Type': 'application/json' };
+            if (demoToken) {
+                headers['X-Demo-Token'] = demoToken;
+            }
+
             const res = await fetch('/api/analyze', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: headers,
                 body: JSON.stringify({ vacancy_text: vacancy, resume_text: resume })
             });
 
@@ -100,9 +114,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!res.ok) {
                 switchState(states.error);
-                document.getElementById('error-title').textContent = 'Помилка: ' + (data.error?.kind || 'Невідома');
-                document.getElementById('error-message').textContent = data.error?.message || 'Щось пішло не так.';
-                document.getElementById('error-request-id').textContent = 'Request ID: ' + (data.error?.request_id || 'N/A');
+                // Обробка 401 (невірний токен) окремо
+                if (res.status === 401) {
+                    document.getElementById('error-title').textContent = 'Доступ заборонено';
+                    document.getElementById('error-message').textContent = 'Невірний або відсутній токен. Додайте ?token=... до адреси.';
+                    document.getElementById('error-request-id').textContent = '';
+                } else {
+                    document.getElementById('error-title').textContent = 'Помилка: ' + (data.error?.kind || 'Невідома');
+                    document.getElementById('error-message').textContent = data.error?.message || 'Щось пішло не так.';
+                    document.getElementById('error-request-id').textContent = 'Request ID: ' + (data.error?.request_id || 'N/A');
+                }
                 return;
             }
 
