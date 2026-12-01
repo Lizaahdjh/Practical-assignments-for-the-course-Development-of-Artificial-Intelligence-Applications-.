@@ -57,3 +57,46 @@
 | Журнал | stdout → платформа збирає |
 
 ## 6. Команда запуску
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+
+
+**Один процес:** усі ліміти (бюджет, запобіжник) живуть у пам'яті. З двома процесами ліміт став би вдвічі м'якшим.
+
+## 7. Dockerfile
+
+**Потрібен?** Ні, Render збирає Python-застосунок із `requirements.txt`. Але я додав `Dockerfile` для локального запуску та на випадок переносу на інший сервер.
+
+## 8. Відкат
+
+```bash
+git tag -a v1.0 -m "версія для захисту"
+git push --tags
+
+На Render: Deploy → вибрати попередній коміт → Manual Deploy.
+
+### Крок 2: `Dockerfile` (для локального запуску та переносу)
+
+Створіть у корені:
+
+```dockerfile
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Залежності перед кодом (кешування шарів)
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Код
+COPY . .
+
+# Не від root
+RUN useradd -m appuser && chown -R appuser /app
+USER appuser
+
+# Дані (у продакшені — volume)
+RUN mkdir -p data
+
+EXPOSE 8000
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
