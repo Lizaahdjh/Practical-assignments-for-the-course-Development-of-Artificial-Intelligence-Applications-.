@@ -1,12 +1,56 @@
-body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
-.font-manrope { font-family: 'Manrope', sans-serif; }
+body {
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.font-manrope {
+    font-family: 'Manrope', sans-serif;
+}
+
+/* === Автовисота текстових полів === */
+.auto-resize-textarea {
+    width: 100%;
+    min-height: 110px;
+    height: auto;
+    overflow: hidden;
+    resize: none;
+    box-sizing: border-box;
+    line-height: 1.5;
+    padding: 12px;
+}
+
+.text-counter {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #64748b;
+    text-align: right;
+    line-height: 1.5;
+}
+
+.text-counter.limit-warning {
+    color: #d97706;
+    font-weight: 500;
+}
+
+.text-counter.limit-exceeded {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.empty-list-message {
+    color: #64748b !important;
+    font-style: italic;
+}
 
 /* === Анімації === */
 @keyframes fadeIn {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
 }
-.animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+
+.animate-fade-in {
+    animation: fadeIn 0.4s ease-out forwards;
+}
 
 @keyframes slideIn {
     from { opacity: 0; transform: translateX(-10px); }
@@ -22,16 +66,20 @@ body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
+
 @keyframes spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
 
 /* === Прогрес-бар === */
-.score-ring { transition: stroke-dashoffset 1.5s ease-out; }
+.score-ring {
+    transition: stroke-dashoffset 1.5s ease-out;
+}
 
 /* === Списки в результаті === */
-#res-strengths li, #res-gaps li {
+#res-strengths li,
+#res-gaps li {
     display: flex;
     align-items: flex-start;
     gap: 8px;
@@ -39,6 +87,7 @@ body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
     color: #334155;
     line-height: 1.5;
 }
+
 #res-strengths li::before {
     content: 'check_circle';
     font-family: 'Material Symbols Outlined';
@@ -46,12 +95,18 @@ body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
     font-size: 1.2rem;
     flex-shrink: 0;
 }
+
 #res-gaps li::before {
     content: 'cancel';
     font-family: 'Material Symbols Outlined';
     color: #f59e0b;
     font-size: 1.2rem;
     flex-shrink: 0;
+}
+
+#res-strengths .empty-list-message::before,
+#res-gaps .empty-list-message::before {
+    content: none;
 }
 
 /* === Поради === */
@@ -63,6 +118,7 @@ body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
     font-size: 0.875rem;
     line-height: 1.5;
 }
+
 .suggestion-item .original {
     color: #ef4444;
     text-decoration: line-through;
@@ -70,6 +126,7 @@ body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
     display: block;
     margin-bottom: 0.25rem;
 }
+
 .suggestion-item .suggestion {
     color: #0d9488;
     font-weight: 600;
@@ -81,39 +138,63 @@ body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
     color: #0f172a;
     box-shadow: 0 1px 3px rgba(0,0,0,0.05);
 }
+
 .tab-btn[aria-selected="false"] {
     color: #64748b;
 }
 
-/* === Мобільна логіка: показ/приховування панелей === */
+/* === Мобільна логіка панелей === */
 @media (max-width: 1023px) {
-    /* На мобільному показуємо тільки активну панель */
-    .lg\:col-span-5, .lg\:col-span-7 {
+    .lg\:col-span-5,
+    .lg\:col-span-7 {
         display: none;
     }
-    body[data-active-tab="form"] #pane-form { display: flex !important; }
-    body[data-active-tab="result"] #pane-result { display: flex !important; }
+
+    body[data-active-tab="form"] #pane-form {
+        display: flex !important;
+    }
+
+    body[data-active-tab="result"] #pane-result {
+        display: flex !important;
+    }
 }
 
 /* === Планшет === */
 @media (min-width: 768px) and (max-width: 1023px) {
-    textarea { min-height: 120px; }
+    textarea {
+        min-height: 120px;
+    }
 }
 
 /* === Захист від горизонтального скролу === */
-html, body {
+html,
+body {
     overflow-x: hidden;
     max-width: 100vw;
 }
 
 /* === Фокус для доступності === */
-button:focus-visible, textarea:focus-visible {
+button:focus-visible,
+textarea:focus-visible {
     outline: 2px solid #0d9488;
     outline-offset: 2px;
 }
 
-/* === Кастомний скрол для мобільних === */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+/* === Кастомний скрол === */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}

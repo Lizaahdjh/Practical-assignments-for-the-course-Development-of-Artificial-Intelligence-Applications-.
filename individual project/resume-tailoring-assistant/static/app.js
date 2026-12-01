@@ -1,4 +1,3 @@
-
 document.addEventListener('DOMContentLoaded', () => {
     // === Основні елементи ===
     const form = document.getElementById('analyze-form');
@@ -19,18 +18,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const vacancyInput = document.getElementById('vacancy_text');
     const resumeInput = document.getElementById('resume_text');
-
     const tabButtons = document.querySelectorAll('.tab-btn');
+    const pdfUpload = document.getElementById('pdf-upload');
 
-    // === DEMO_TOKEN ===
-    // Отримуємо токен з URL (?token=abc) або localStorage.
+    // === Токен демодоступу ===
+    // Токен із URL зберігається в localStorage, після чого прибирається з адреси.
     const urlParams = new URLSearchParams(window.location.search);
     const tokenFromUrl = urlParams.get('token');
 
     if (tokenFromUrl) {
         localStorage.setItem('demo_token', tokenFromUrl);
 
-        // Прибираємо токен з адресного рядка після збереження.
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete('token');
         window.history.replaceState({}, document.title, cleanUrl.toString());
@@ -52,7 +50,66 @@ document.addEventListener('DOMContentLoaded', () => {
         return headers;
     }
 
-    // === Допоміжна функція для відповіді API ===
+    // === Автовисота текстових полів і лічильники ===
+    const DEFAULT_LIMITS = {
+        vacancy_text: 4000,
+        resume_text: 20000
+    };
+
+    function getWordCount(text) {
+        const trimmed = text.trim();
+        return trimmed ? trimmed.split(/\s+/u).length : 0;
+    }
+
+    function updateTextareaState(textarea) {
+        if (!textarea) return;
+
+        // Змінюємо висоту відповідно до всього введеного тексту.
+        textarea.style.height = 'auto';
+        textarea.style.height = `${textarea.scrollHeight}px`;
+
+        const text = textarea.value;
+        const charCount = text.length;
+        const wordCount = getWordCount(text);
+        const limit = Number.parseInt(
+            textarea.dataset.limit || textarea.maxLength,
+            10
+        ) || DEFAULT_LIMITS[textarea.id] || 4000;
+
+        const counter = document.getElementById(`${textarea.id}-counter`);
+        if (!counter) return;
+
+        const resumeNote = textarea.id === 'resume_text'
+            ? ' (в AI передається близько 2500 символів)'
+            : '';
+
+        counter.textContent =
+            `Слів: ${wordCount} | Символів: ${charCount} / ${limit}${resumeNote}`;
+
+        counter.classList.remove('limit-warning', 'limit-exceeded');
+
+        if (charCount >= limit) {
+            counter.classList.add('limit-exceeded');
+        } else if (charCount >= limit * 0.9) {
+            counter.classList.add('limit-warning');
+        }
+    }
+
+    function initializeTextarea(textarea, limit) {
+        if (!textarea) return;
+
+        const safeLimit = Number(limit) || DEFAULT_LIMITS[textarea.id] || 4000;
+        textarea.maxLength = safeLimit;
+        textarea.dataset.limit = String(safeLimit);
+
+        textarea.addEventListener('input', () => updateTextareaState(textarea));
+        updateTextareaState(textarea);
+    }
+
+    initializeTextarea(vacancyInput, DEFAULT_LIMITS.vacancy_text);
+    initializeTextarea(resumeInput, DEFAULT_LIMITS.resume_text);
+
+    // === Відповідь API ===
     async function readApiResponse(response) {
         const contentType = response.headers.get('content-type') || '';
 
@@ -60,11 +117,11 @@ document.addEventListener('DOMContentLoaded', () => {
             return await response.json();
         }
 
-        const text = await response.text();
+        const responseText = await response.text();
 
         return {
             error: {
-                message: text || 'Сервер повернув некоректну відповідь.'
+                message: responseText || 'Сервер повернув некоректну відповідь.'
             }
         };
     }
@@ -73,7 +130,6 @@ document.addEventListener('DOMContentLoaded', () => {
     function switchState(activeState) {
         Object.values(states).forEach(element => {
             if (!element) return;
-
             element.classList.add('hidden');
             element.classList.remove('flex');
         });
@@ -95,15 +151,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         tabButtons.forEach(button => {
             const isActive = button.getAttribute('data-tab') === tab;
-
-            button.setAttribute(
-                'aria-selected',
-                isActive ? 'true' : 'false'
-            );
+            button.setAttribute('aria-selected', isActive ? 'true' : 'false');
         });
+
+        if (isMobile()) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
     }
 
-    // Ініціалізація мобільного інтерфейсу.
     if (isMobile()) {
         switchMobileTab('form');
     }
@@ -111,21 +166,16 @@ document.addEventListener('DOMContentLoaded', () => {
     tabButtons.forEach(button => {
         button.addEventListener('click', () => {
             const tab = button.getAttribute('data-tab');
-
-            if (tab) {
-                switchMobileTab(tab);
-            }
+            if (tab) switchMobileTab(tab);
         });
     });
 
-    // При зміні розміру вікна.
     window.addEventListener('resize', () => {
         const formPane = document.getElementById('pane-form');
         const resultPane = document.getElementById('pane-result');
 
         if (!isMobile()) {
             document.body.removeAttribute('data-active-tab');
-
             if (formPane) formPane.style.display = '';
             if (resultPane) resultPane.style.display = '';
         } else if (!document.body.dataset.activeTab) {
@@ -133,22 +183,30 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // === Завантаження обмежень з сервера ===
+    // === Завантаження обмежень із сервера ===
     fetch('/api/ui-config')
         .then(async response => {
             if (!response.ok) {
                 throw new Error('Не вдалося отримати налаштування.');
             }
-
             return await response.json();
         })
         .then(data => {
-            if (vacancyInput && data.vacancy_text?.max_length) {
-                vacancyInput.maxLength = data.vacancy_text.max_length;
+            const vacancyLimit = data.vacancy_text?.max_length
+                || DEFAULT_LIMITS.vacancy_text;
+            const resumeLimit = data.resume_text?.max_length
+                || DEFAULT_LIMITS.resume_text;
+
+            if (vacancyInput) {
+                vacancyInput.maxLength = vacancyLimit;
+                vacancyInput.dataset.limit = String(vacancyLimit);
+                updateTextareaState(vacancyInput);
             }
 
-            if (resumeInput && data.resume_text?.max_length) {
-                resumeInput.maxLength = data.resume_text.max_length;
+            if (resumeInput) {
+                resumeInput.maxLength = resumeLimit;
+                resumeInput.dataset.limit = String(resumeLimit);
+                updateTextareaState(resumeInput);
             }
         })
         .catch(error => {
@@ -156,12 +214,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
     // === Завантаження PDF ===
-    const pdfUpload = document.getElementById('pdf-upload');
-
     if (pdfUpload) {
         pdfUpload.addEventListener('change', async event => {
             const file = event.target.files?.[0];
-
             if (!file) return;
 
             if (!file.name.toLowerCase().endsWith('.pdf')) {
@@ -177,7 +232,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const formData = new FormData();
             formData.append('file', file);
-
             pdfUpload.disabled = true;
 
             try {
@@ -190,36 +244,31 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await readApiResponse(response);
 
                 if (!response.ok) {
-                    const message =
-                        data.error?.message ||
-                        data.detail ||
-                        'Не вдалося обробити PDF-файл.';
-
-                    alert(message);
+                    alert(
+                        data.error?.message
+                        || data.detail
+                        || 'Не вдалося обробити PDF-файл.'
+                    );
                     return;
                 }
 
                 if (typeof data.text !== 'string' || !data.text.trim()) {
                     alert(
-                        'У PDF не знайдено тексту. ' +
-                        'Можливо, файл містить скановані сторінки.'
+                        'У PDF не знайдено тексту. Можливо, файл містить скановані сторінки.'
                     );
                     return;
                 }
 
                 resumeInput.value = data.text;
-                resumeInput.dispatchEvent(new Event('input', {
-                    bubbles: true
-                }));
+
+                // input запускає лічильник та перерахунок висоти після PDF.
+                resumeInput.dispatchEvent(new Event('input', { bubbles: true }));
 
                 alert('Текст резюме успішно завантажено.');
-
             } catch (error) {
                 console.error('Помилка завантаження PDF:', error);
-
                 alert(
-                    'Помилка з’єднання під час завантаження PDF. ' +
-                    'Перевірте сервер та мережу.'
+                    'Помилка з’єднання під час завантаження PDF. Перевірте сервер та мережу.'
                 );
             } finally {
                 pdfUpload.disabled = false;
@@ -227,10 +276,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // === Отримання тексту зі списку ===
+    // === Формування тексту зі списку ===
     function getListText(elementId) {
         const element = document.getElementById(elementId);
-
         if (!element) return '';
 
         return Array.from(element.children)
@@ -240,20 +288,15 @@ document.addEventListener('DOMContentLoaded', () => {
             .join('\n');
     }
 
-    // === Формування повного звіту ===
+    // === Формування звіту ===
     function buildReport() {
-        const score =
-            document.getElementById('res-score')?.textContent || '—';
-
+        const score = document.getElementById('res-score')?.textContent || '—';
         const strengths = getListText('res-strengths');
         const gaps = getListText('res-gaps');
         const questions = getListText('res-questions');
-
-        const suggestionsContainer =
-            document.getElementById('res-suggestions');
+        const suggestionsContainer = document.getElementById('res-suggestions');
 
         let suggestions = '';
-
         if (suggestionsContainer) {
             suggestions = Array.from(
                 suggestionsContainer.querySelectorAll('.suggestion-item')
@@ -261,7 +304,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 .map(item => {
                     const original =
                         item.querySelector('.original')?.textContent.trim() || '';
-
                     const suggestion =
                         item.querySelector('.suggestion')?.textContent.trim() || '';
 
@@ -273,7 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 .join('\n');
         }
 
-        return [
+        const sections = [
             'ЗВІТ ПРО ВІДПОВІДНІСТЬ РЕЗЮМЕ',
             '================================',
             '',
@@ -286,12 +328,14 @@ document.addEventListener('DOMContentLoaded', () => {
             gaps || 'Не зазначено.',
             '',
             'Рекомендації щодо стилю:',
-            suggestions || 'Не зазначено.',
+            suggestions || 'Порад немає.',
             '',
             'Питання на співбесіді:',
             questions || 'Не зазначено.',
             ''
-        ].join('\n');
+        ];
+
+        return sections.join('\n');
     }
 
     // === Копіювання звіту ===
@@ -301,46 +345,34 @@ document.addEventListener('DOMContentLoaded', () => {
         copyBtn.addEventListener('click', async event => {
             event.preventDefault();
 
-            const copyText = buildReport();
-
             try {
-                await navigator.clipboard.writeText(copyText);
+                await navigator.clipboard.writeText(buildReport());
 
                 const originalHTML = copyBtn.innerHTML;
-
                 copyBtn.innerHTML =
                     '<span class="material-symbols-outlined">check</span> Скопійовано!';
-
                 copyBtn.disabled = true;
 
                 setTimeout(() => {
                     copyBtn.innerHTML = originalHTML;
                     copyBtn.disabled = false;
                 }, 2000);
-
             } catch (error) {
                 console.error('Помилка копіювання:', error);
-
-                alert(
-                    'Не вдалося скопіювати звіт. ' +
-                    'Перевірте дозволи браузера.'
-                );
+                alert('Не вдалося скопіювати звіт. Перевірте дозволи браузера.');
             }
         });
     }
 
     // === Експорт звіту у TXT ===
     function exportReport() {
-        const report = buildReport();
-
         const blob = new Blob(
-            [report],
+            [buildReport()],
             { type: 'text/plain;charset=utf-8' }
         );
 
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
-
         link.href = url;
         link.download = 'resume_report.txt';
 
@@ -348,15 +380,10 @@ document.addEventListener('DOMContentLoaded', () => {
         link.click();
         link.remove();
 
-        setTimeout(() => {
-            URL.revokeObjectURL(url);
-        }, 1000);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    // Підтримує одну або кілька кнопок експорту.
-    document.querySelectorAll(
-        '#export-btn, .export-btn'
-    ).forEach(exportBtn => {
+    document.querySelectorAll('#export-btn, .export-btn').forEach(exportBtn => {
         exportBtn.addEventListener('click', event => {
             event.preventDefault();
             exportReport();
@@ -364,86 +391,69 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // === Анімація оцінки ===
+    let scoreAnimationFrame = null;
+
     function animateScore(targetScore) {
         const scoreEl = document.getElementById('res-score');
         const ring = document.querySelector('.score-ring');
-
         if (!scoreEl) return;
 
-        const score = Math.max(
-            0,
-            Math.min(100, Number(targetScore) || 0)
-        );
+        if (scoreAnimationFrame !== null) {
+            cancelAnimationFrame(scoreAnimationFrame);
+        }
 
+        const score = Math.max(0, Math.min(100, Number(targetScore) || 0));
         const circumference = 251.2;
+        const duration = 1200;
+        const start = performance.now();
 
         scoreEl.textContent = '0%';
+        if (ring) ring.style.strokeDashoffset = circumference;
 
-        if (ring) {
-            ring.style.strokeDashoffset = circumference;
-        }
-
-        let currentScore = 0;
-
-        const interval = setInterval(() => {
-            if (currentScore >= score) {
-                clearInterval(interval);
-
-                scoreEl.textContent = `${score}%`;
-
-                if (ring) {
-                    ring.style.strokeDashoffset =
-                        circumference - (score / 100) * circumference;
-                }
-
-                return;
-            }
-
-            currentScore++;
+        function frame(now) {
+            const progress = Math.min((now - start) / duration, 1);
+            const currentScore = Math.round(score * progress);
 
             scoreEl.textContent = `${currentScore}%`;
-
             if (ring) {
-                const offset =
+                ring.style.strokeDashoffset =
                     circumference - (currentScore / 100) * circumference;
-
-                ring.style.strokeDashoffset = offset;
             }
-        }, 15);
-    }
 
-        function switchMobileTab(tab) {
-        document.body.dataset.activeTab = tab;
-        tabButtons.forEach(button => {
-            const isActive = button.getAttribute('data-tab') === tab;
-            button.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        });
-        if (isMobile()) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (progress < 1) {
+                scoreAnimationFrame = requestAnimationFrame(frame);
+            } else {
+                scoreAnimationFrame = null;
+            }
         }
+
+        scoreAnimationFrame = requestAnimationFrame(frame);
     }
 
-    // === Рендеринг списку ===
+    // === Рендеринг списків ===
     function renderList(elementId, items, emptyText = '') {
         const list = document.getElementById(elementId);
-
         if (!list) return;
 
-        list.innerHTML = '';
+        list.replaceChildren();
 
-        if (!Array.isArray(items) || items.length === 0) {
+        const validItems = Array.isArray(items)
+            ? items.map(item => String(item ?? '').trim()).filter(Boolean)
+            : [];
+
+        if (validItems.length === 0) {
             if (emptyText) {
                 const li = document.createElement('li');
                 li.textContent = emptyText;
+                li.classList.add('empty-list-message');
                 list.appendChild(li);
             }
-
             return;
         }
 
-        items.forEach(item => {
+        validItems.forEach(item => {
             const li = document.createElement('li');
-            li.textContent = String(item);
+            li.textContent = item;
             list.appendChild(li);
         });
     }
@@ -451,39 +461,41 @@ document.addEventListener('DOMContentLoaded', () => {
     // === Рендеринг рекомендацій ===
     function renderSuggestions(items) {
         const container = document.getElementById('res-suggestions');
-
         if (!container) return;
 
-        container.innerHTML = '';
+        container.replaceChildren();
 
-        if (!Array.isArray(items) || items.length === 0) {
+        const validItems = Array.isArray(items)
+            ? items.filter(item =>
+                item
+                && String(item.original || '').trim()
+                && String(item.suggestion || '').trim()
+            )
+            : [];
+
+        if (validItems.length === 0) {
             const message = document.createElement('p');
-
             message.className = 'text-sm text-slate-500';
             message.textContent = 'Порад немає.';
-
             container.appendChild(message);
             return;
         }
 
-        items.forEach(item => {
+        validItems.forEach(item => {
             const div = document.createElement('div');
             div.className = 'suggestion-item';
 
             const original = document.createElement('span');
             original.className = 'original';
-            original.textContent = item.original || '';
+            original.textContent = String(item.original).trim();
 
             const arrow = document.createTextNode(' → ');
 
             const suggestion = document.createElement('span');
             suggestion.className = 'suggestion';
-            suggestion.textContent = item.suggestion || '';
+            suggestion.textContent = String(item.suggestion).trim();
 
-            div.appendChild(original);
-            div.appendChild(arrow);
-            div.appendChild(suggestion);
-
+            div.append(original, arrow, suggestion);
             container.appendChild(div);
         });
     }
@@ -527,13 +539,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         btn.disabled = true;
         btnText.textContent = 'Аналізую...';
-
         switchState(states.loading);
 
-        // На мобільному перемикаємося на вкладку результату.
-        if (isMobile()) {
-            switchMobileTab('result');
-        }
+        if (isMobile()) switchMobileTab('result');
 
         const subtexts = [
             'Порівнюю ключові слова',
@@ -543,20 +551,14 @@ document.addEventListener('DOMContentLoaded', () => {
         ];
 
         let subtextIndex = 0;
+        const loadingSubtext = document.getElementById('loading-subtext');
 
-        const loadingSubtext =
-            document.getElementById('loading-subtext');
-
-        if (loadingSubtext) {
-            loadingSubtext.textContent = subtexts[0];
-        }
+        if (loadingSubtext) loadingSubtext.textContent = subtexts[0];
 
         const subtextInterval = setInterval(() => {
             subtextIndex = (subtextIndex + 1) % subtexts.length;
-
             if (loadingSubtext) {
-                loadingSubtext.textContent =
-                    subtexts[subtextIndex];
+                loadingSubtext.textContent = subtexts[subtextIndex];
             }
         }, 1500);
 
@@ -575,27 +577,32 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) {
                 switchState(states.error);
 
+                const errorTitle = document.getElementById('error-title');
+                const errorMessage = document.getElementById('error-message');
+                const requestId = document.getElementById('error-request-id');
+
                 if (response.status === 401) {
-                    document.getElementById('error-title').textContent =
-                        'Доступ заборонено';
-
-                    document.getElementById('error-message').textContent =
-                        'Невірний або відсутній токен. ' +
-                        'Додайте ?token=... до адреси.';
-
-                    document.getElementById('error-request-id').textContent = '';
+                    if (errorTitle) errorTitle.textContent = 'Доступ заборонено';
+                    if (errorMessage) {
+                        errorMessage.textContent =
+                            'Невірний або відсутній токен. Додайте ?token=... до адреси.';
+                    }
+                    if (requestId) requestId.textContent = '';
                 } else {
-                    document.getElementById('error-title').textContent =
-                        'Помилка: ' + (data.error?.kind || 'Невідома');
-
-                    document.getElementById('error-message').textContent =
-                        data.error?.message ||
-                        data.detail ||
-                        'Щось пішло не так.';
-
-                    document.getElementById('error-request-id').textContent =
-                        'Request ID: ' +
-                        (data.error?.request_id || 'N/A');
+                    if (errorTitle) {
+                        errorTitle.textContent =
+                            `Помилка: ${data.error?.kind || 'Невідома'}`;
+                    }
+                    if (errorMessage) {
+                        errorMessage.textContent =
+                            data.error?.message
+                            || data.detail
+                            || 'Щось пішло не так.';
+                    }
+                    if (requestId) {
+                        const id = data.error?.request_id;
+                        requestId.textContent = id ? `Request ID: ${id}` : '';
+                    }
                 }
 
                 return;
@@ -607,23 +614,22 @@ document.addEventListener('DOMContentLoaded', () => {
             if (isMobile()) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
-
         } catch (error) {
             console.error('Помилка аналізу:', error);
-
             switchState(states.error);
 
-            document.getElementById('error-title').textContent =
-                'Помилка з’єднання';
+            const errorTitle = document.getElementById('error-title');
+            const errorMessage = document.getElementById('error-message');
+            const requestId = document.getElementById('error-request-id');
 
-            document.getElementById('error-message').textContent =
-                'Не вдалося зв’язатися із сервером. Перевірте мережу.';
-
-            document.getElementById('error-request-id').textContent = '';
-
+            if (errorTitle) errorTitle.textContent = 'Помилка з’єднання';
+            if (errorMessage) {
+                errorMessage.textContent =
+                    'Не вдалося зв’язатися із сервером. Перевірте мережу.';
+            }
+            if (requestId) requestId.textContent = '';
         } finally {
             clearInterval(subtextInterval);
-
             btn.disabled = false;
             btnText.textContent = 'Аналізувати';
         }
