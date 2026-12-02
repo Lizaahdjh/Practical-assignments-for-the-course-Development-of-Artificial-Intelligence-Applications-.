@@ -59,6 +59,10 @@ class AnalyzeResult(BaseModel):
     gaps: list[str] = Field(default_factory=list, max_length=5)
     style_suggestions: list[StyleSuggestion] = Field(default_factory=list)
     interview_questions: list[str] = Field(min_length=3, max_length=3)
+    # Нові поля для токенів
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float = 0.0
 
 
 class StoredRequest(BaseModel):

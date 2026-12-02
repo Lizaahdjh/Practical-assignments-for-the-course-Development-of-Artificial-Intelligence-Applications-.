@@ -198,3 +198,24 @@ textarea:focus-visible {
 ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
 }
+
+/* Для темної теми — змінюємо фон та текст в існуючих компонентах */
+.dark .suggestion-item {
+    background-color: #1e293b; /* slate-800 */
+    border-color: #334155;
+    color: #e2e8f0;
+}
+.dark .suggestion-item .original {
+    color: #f87171; /* red-400 */
+}
+.dark .suggestion-item .suggestion {
+    color: #2dd4bf; /* teal-400 */
+}
+.dark #res-strengths li,
+.dark #res-gaps li {
+    color: #cbd5e1;
+}
+.dark .loader {
+    border-color: #334155;
+    border-top-color: #14b8a6;
+}

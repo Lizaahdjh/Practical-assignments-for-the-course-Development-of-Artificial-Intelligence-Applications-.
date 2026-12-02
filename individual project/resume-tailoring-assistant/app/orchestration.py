@@ -33,17 +33,17 @@ def select_relevant_context(vacancy: str, resume: str, max_chars: int = 2500) ->
     """Імітація RAG: обирає найрелевантніші абзаци резюме за ключовими словами вакансії."""
     vacancy_lower = vacancy.lower()
     paragraphs = [p.strip() for p in resume.split('\n') if p.strip()]
-    
+
     scored = []
     for p in paragraphs:
         p_lower = p.lower()
         # Рахуємо кількість спільних слів (довжиною > 3 символів)
         score = sum(1 for word in vacancy_lower.split() if word in p_lower and len(word) > 3)
         scored.append((score, p))
-    
+
     # Сортуємо за релевантністю
     scored.sort(key=lambda x: x[0], reverse=True)
-    
+
     selected = []
     total_len = 0
     for _, p in scored:
@@ -51,12 +51,30 @@ def select_relevant_context(vacancy: str, resume: str, max_chars: int = 2500) ->
             continue
         selected.append(p)
         total_len += len(p)
-    
+
     # Якщо не влізло нічого — беремо початок
     if not selected:
         return resume[:max_chars]
-        
+
     return "\n".join(selected)
+
+
+def calculate_match_score(vacancy: str, resume: str) -> int:
+    """Простий розрахунок відсотка на основі збігу ключових слів (без моделі)."""
+    # Видаляємо пунктуацію і розбиваємо на слова
+    def normalize(text: str) -> set[str]:
+        words = re.findall(r'\b[а-яіїєґa-z]{4,}\b', text.lower())
+        return set(words)
+
+    vacancy_words = normalize(vacancy)
+    resume_words = normalize(resume)
+
+    if not vacancy_words:
+        return 0
+
+    matched = vacancy_words & resume_words
+    score = int((len(matched) / len(vacancy_words)) * 100)
+    return min(100, max(0, score))
 
 
 class Orchestrator:
@@ -94,7 +112,7 @@ class Orchestrator:
             model=self.model,
             response_schema=RESPONSE_SCHEMA,
         )
-        
+
         result = await self.gateway.complete(request)
 
         try:
@@ -102,7 +120,7 @@ class Orchestrator:
             if clean_response.startswith("```"):
                 clean_response = re.sub(r"^```(?:json)?\n", "", clean_response)
                 clean_response = re.sub(r"\n```$", "", clean_response)
-            
+
             parsed_json = json.loads(clean_response)
         except (json.JSONDecodeError, AttributeError):
             raise ProviderError("invalid_output", "Модель повернула невалідний JSON", retryable=False)
@@ -142,14 +160,20 @@ class Orchestrator:
         valid_gaps = []
         for gap in data.get("gaps", []):
             gap_lower = gap.lower()
-            # Перевіряємо, чи є хоч одне слово з прогалини у вакансії
             words_in_vacancy = any(w in vacancy_lower for w in gap_lower.split() if len(w) > 2)
-            # Якщо слово є у вакансії — це валідна прогалина (навіть якщо воно є в резюме, модель могла мати на увазі "недостатній досвід")
             if words_in_vacancy:
                 valid_gaps.append(gap)
 
+        # Гібридний розрахунок відсотка:
+        # 1. Код рахує базовий відсоток на основі збігу слів
+        code_score = calculate_match_score(vacancy_text, resume_text)
+        # 2. Модель дає свою оцінку
+        model_score = max(0, min(100, int(data.get("match_score", 0))))
+        # 3. Беремо середнє з вагою: 40% код (детерміновано), 60% модель (семантика)
+        final_score = int(code_score * 0.4 + model_score * 0.6)
+
         return {
-            "match_score": max(0, min(100, int(data.get("match_score", 0)))),
+            "match_score": final_score,
             "strengths": valid_strengths[:5] or ["N/A"],
             "gaps": valid_gaps[:5],
             "style_suggestions": valid_suggestions[:5],

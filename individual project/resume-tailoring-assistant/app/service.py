@@ -46,6 +46,9 @@ class Service:
             gaps=list(data.get("gaps", [])),
             style_suggestions=[StyleSuggestion(**s) for s in data.get("style_suggestions", [])],
             interview_questions=list(data.get("interview_questions", []))[:3],
+            tokens_in=result.tokens_in,
+            tokens_out=result.tokens_out,
+            cost_usd=result.cost_usd,
         )
 
         # 3. Зберігаємо в кеш

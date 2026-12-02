@@ -1,4 +1,21 @@
 document.addEventListener('DOMContentLoaded', () => {
+        // === Theme Toggle ===
+    const themeToggle = document.getElementById('theme-toggle');
+    const currentTheme = localStorage.getItem('theme') || 'light';
+    if (currentTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+        if (themeToggle) themeToggle.querySelector('span').textContent = 'light_mode';
+    }
+
+    if (themeToggle) {
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            themeToggle.querySelector('span').textContent = isDark ? 'light_mode' : 'dark_mode';
+        });
+    }
+    
     // === Основні елементи ===
     const form = document.getElementById('analyze-form');
     const btn = document.getElementById('submit-btn');
@@ -501,28 +518,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // === Відображення результату ===
-    function renderResult(data) {
+        function renderResult(data) {
         animateScore(data.match_score);
 
-        renderList(
-            'res-strengths',
-            data.strengths,
-            'Сильних сторін не зазначено.'
-        );
+        // Токени
+        const tokensIn = document.getElementById('res-tokens-in');
+        const tokensOut = document.getElementById('res-tokens-out');
+        const costEl = document.getElementById('res-cost');
+        if (tokensIn) tokensIn.textContent = data.tokens_in || 0;
+        if (tokensOut) tokensOut.textContent = data.tokens_out || 0;
+        if (costEl) costEl.textContent = '$' + (data.cost_usd || 0).toFixed(4);
 
-        renderList(
-            'res-gaps',
-            data.gaps,
-            'Прогалин не виявлено.'
-        );
-
+        renderList('res-strengths', data.strengths, 'Сильних сторін не зазначено.');
+        renderList('res-gaps', data.gaps, 'Прогалин не виявлено.');
         renderSuggestions(data.style_suggestions);
-
-        renderList(
-            'res-questions',
-            data.interview_questions,
-            'Питань не сформовано.'
-        );
+        renderList('res-questions', data.interview_questions, 'Питань не сформовано.');
     }
 
     // === Сабміт форми ===

@@ -32,12 +32,14 @@ def test_prompt_injection_blocking():
 
 
 def test_gaps_filtered_to_vacancy_only():
-    """Прогалини мають бути у вакансії, але не в резюме."""
+    """Прогалини мають бути у вакансії. Якщо їх немає у вакансії — це галюцинація, відкидаємо."""
     orch = Orchestrator(Gateway(MockProvider()), "test-model")
     bad_data = {
         "match_score": 60,
         "strengths": ["Python"],
-        "gaps": ["Kubernetes", "Python"],  # Python є в резюме — має бути відфільтрований
+        # "Quantum Computing" немає у вакансії — це галюцинація, має бути відфільтровано.
+        # "Kubernetes" є у вакансії — це валідна прогалина.
+        "gaps": ["Kubernetes", "Quantum Computing"],
         "style_suggestions": [],
         "interview_questions": ["Q1", "Q2", "Q3"],
     }
@@ -46,5 +48,5 @@ def test_gaps_filtered_to_vacancy_only():
         "Python developer. Kubernetes.",
         "Python, Django, 3 роки."
     )
-    assert "Python" not in cleaned["gaps"]
-    assert "Kubernetes" in cleaned["gaps"]
+    assert "Quantum Computing" not in cleaned["gaps"]  # Галюцинація — відкинута
+    assert "Kubernetes" in cleaned["gaps"]             # Є у вакансії — залишена
